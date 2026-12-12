@@ -2,7 +2,14 @@
 import { useEffect, useRef, type Ref } from "react";
 import { Avatar as Engine, type AvatarOptions } from "@m00n/avatar-core";
 export type Props = AvatarOptions & { className?: string; ref?: Ref<Engine> };
-export function Avatar({ ref, className, character, clip, ...options }: Props) {
+export function Avatar({
+  ref,
+  className,
+  character,
+  clip,
+  speechProvider,
+  ...options
+}: Props) {
   const host = useRef<HTMLDivElement>(null);
   const engine = useRef<Engine | null>(null);
   const callbacks = useRef(options);
@@ -13,6 +20,7 @@ export function Avatar({ ref, className, character, clip, ...options }: Props) {
     const avatar = new Engine(host.current!, {
       character,
       clip,
+      speechProvider,
       onPose: (p) => callbacks.current.onPose?.(p),
       onStatus: (m, on) => callbacks.current.onStatus?.(m, on),
     });
@@ -25,7 +33,7 @@ export function Avatar({ ref, className, character, clip, ...options }: Props) {
       engine.current = null;
       avatar.destroy();
     };
-  }, [character, clip, ref]);
+  }, [character, clip, speechProvider, ref]);
   useEffect(() => engine.current?.configure(options));
   return <div className={className} ref={host} />;
 }

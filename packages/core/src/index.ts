@@ -1,4 +1,4 @@
-import { createSpeech } from "./speech.js";
+import { createSpeech, browserProvider } from "./speech.js";
 import { createMotion } from "./motion.js";
 export { cue, schedule } from "./lip-sync.js";
 export const expressions = ["natural", "happy", "curious", "serious"] as const;
@@ -27,6 +27,7 @@ export interface Settings {
 }
 export interface AvatarOptions extends Settings {
   character: Character;
+  speechProvider?: SpeechProvider;
   clip?: {
     src: string;
     text: string;
@@ -39,6 +40,23 @@ export interface SpeechOptions {
   speed?: number;
   voice?: string;
 }
+export interface SpeechRequest {
+  text: string;
+  speed: number;
+  voice: string;
+  signal: AbortSignal;
+  onStart: () => void;
+  onBoundary: (charIndex: number) => void;
+  onEnd: () => void;
+  onError: (error?: unknown) => void;
+}
+export interface SpeechProvider {
+  startTimeoutMs?: number;
+  speak(request: SpeechRequest): void | Promise<void>;
+}
+export const browserSpeechProvider: SpeechProvider = browserProvider;
+export type TalkTiming =
+  number | readonly (readonly [startMs: number, endMs: number])[];
 let nextInstance = 0;
 export class Avatar {
   private readonly settings = {
@@ -81,6 +99,7 @@ export class Avatar {
     );
     this.speech = createSpeech(
       options.clip,
+      options.speechProvider,
       (p: number) => this.render(p),
       (m: string, on: boolean) => {
         if (!this.disposed) options.onStatus?.(m, on);
@@ -141,6 +160,9 @@ export class Avatar {
   }
   speak(text: string, options: SpeechOptions = {}) {
     if (!this.disposed && text.trim()) this.speech.speak(text, options);
+  }
+  talk(timing: TalkTiming) {
+    if (!this.disposed) this.speech.talk(timing);
   }
   stop() {
     this.speech.stop();

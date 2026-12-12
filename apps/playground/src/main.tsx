@@ -1,6 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { expressions, type Avatar as Engine } from "@m00n/avatar-core";
+import {
+  browserSpeechProvider,
+  expressions,
+  type Avatar as Engine,
+} from "@m00n/avatar-core";
 import { Avatar } from "@m00n/avatar-react";
 import { moon } from "@m00n/avatar-moon";
 import intro from "./intro.wav";
@@ -28,6 +32,8 @@ const preview = (pose: number, set: number, id: string) => (
 function App() {
   const engine = useRef<Engine | null>(null);
   const [text, setText] = useState(clip.text);
+  const timed = !text.trim();
+  const [seconds, setSeconds] = useState(3);
   const [playing, setPlaying] = useState(false);
   const [message, setMessage] = useState("대기 중");
   const [voice, setVoice] = useState("auto");
@@ -60,6 +66,7 @@ function App() {
     setVoice("auto");
     setZoom(false);
     setText(clip.text);
+    setSeconds(3);
     setBob(false);
     setBangs(1);
     setCrown(1);
@@ -83,6 +90,7 @@ function App() {
               character={moon}
               className="stage-actor"
               clip={clip}
+              speechProvider={browserSpeechProvider}
               mouthSet={mouth}
               expression={expressions[mood]}
               hair={{ bangs, crown }}
@@ -121,6 +129,7 @@ function App() {
           </div>
           <textarea
             id="line"
+            placeholder="대사를 비우면 지정한 시간 동안 입을 움직입니다."
             maxLength={160}
             value={text}
             onChange={(e) => {
@@ -140,39 +149,62 @@ function App() {
               </button>
             ))}
           </div>
-          <label htmlFor="voice">목소리</label>
-          <select
-            id="voice"
-            value={voice}
-            onChange={(e) => {
-              stop();
-              setVoice(e.target.value);
-            }}
-          >
-            <option value="auto">한국어 · 자동</option>
-            <option value="silent">무음</option>
-            {voices.map((v) => (
-              <option key={v.voiceURI} value={v.voiceURI}>
-                {v.name}
-              </option>
-            ))}
-          </select>
-          <div className="row">
-            <label htmlFor="rate">말하기 속도</label>
-            <output>{speed.toFixed(1)}×</output>
-          </div>
-          <input
-            type="range"
-            min=".5"
-            max="1.6"
-            step=".1"
-            value={speed}
-            id="rate"
-            onChange={(e) => {
-              stop();
-              setSpeed(+e.target.value);
-            }}
-          />
+          {timed ? (
+            <>
+              <label className="row" htmlFor="duration">
+                대사 없이 말하기
+                <output>{seconds.toFixed(1)}초</output>
+              </label>
+              <input
+                id="duration"
+                type="range"
+                min="0.5"
+                max="30"
+                step="0.5"
+                value={seconds}
+                onChange={(e) => {
+                  stop();
+                  setSeconds(+e.target.value);
+                }}
+              />
+            </>
+          ) : (
+            <>
+              <label htmlFor="voice">목소리</label>
+              <select
+                id="voice"
+                value={voice}
+                onChange={(e) => {
+                  stop();
+                  setVoice(e.target.value);
+                }}
+              >
+                <option value="auto">한국어 · 자동</option>
+                <option value="silent">무음</option>
+                {voices.map((v) => (
+                  <option key={v.voiceURI} value={v.voiceURI}>
+                    {v.name}
+                  </option>
+                ))}
+              </select>
+              <div className="row">
+                <label htmlFor="rate">말하기 속도</label>
+                <output>{speed.toFixed(1)}×</output>
+              </div>
+              <input
+                type="range"
+                min=".5"
+                max="1.6"
+                step=".1"
+                value={speed}
+                id="rate"
+                onChange={(e) => {
+                  stop();
+                  setSpeed(+e.target.value);
+                }}
+              />
+            </>
+          )}
           <label className="row motion">
             위아래 떨림
             <input
@@ -185,10 +217,13 @@ function App() {
           </label>
           <button
             id="play"
-            disabled={!text.trim()}
             className={playing ? "running" : ""}
             onClick={() =>
-              playing ? stop() : engine.current?.speak(text, { speed, voice })
+              playing
+                ? stop()
+                : timed
+                  ? engine.current?.talk(seconds * 1000)
+                  : engine.current?.speak(text, { speed, voice })
             }
           >
             {playing ? "정지" : "말하기"}
