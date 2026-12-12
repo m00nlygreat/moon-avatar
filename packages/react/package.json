@@ -1,0 +1,16 @@
+{
+  "type": "module",
+  "private": true,
+  "exports": {
+    ".": "./src/index.tsx",
+    "./landing": "./src/landing.tsx"
+  },
+  "dependencies": {
+    "@m00n/avatar-core": "workspace:*"
+  },
+  "version": "0.1.0",
+  "name": "@m00n/avatar-react",
+  "peerDependencies": {
+    "react": ">=19"
+  }
+}

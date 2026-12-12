@@ -1,0 +1,13 @@
+{
+  "version": "0.1.0",
+  "dependencies": {
+    "@m00n/avatar-core": "workspace:*",
+    "@m00n/avatar-react": "workspace:*",
+    "@m00n/avatar-moon": "workspace:*",
+    "react": "^19",
+    "react-dom": "^19"
+  },
+  "private": true,
+  "name": "@m00n/avatar-playground",
+  "type": "module"
+}

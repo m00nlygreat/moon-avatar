@@ -1,0 +1,25 @@
+{
+  "name": "moon-avatar-workspace",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@11.25.0",
+  "scripts": {
+    "dev": "vite apps/playground",
+    "build": "tsc && vite build apps/playground && node scripts/distribute.mjs",
+    "format": "prettier --write packages apps/playground/src scripts tests --ignore-unknown",
+    "test:browser": "node --test tests/browser.mjs",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "react": "^19",
+    "react-dom": "^19",
+    "vite": "^7",
+    "vite-plugin-singlefile": "^2.3.0",
+    "esbuild": "^0.27.0",
+    "prettier": "^3.6.0",
+    "playwright-core": "1.59.1"
+  }
+}
