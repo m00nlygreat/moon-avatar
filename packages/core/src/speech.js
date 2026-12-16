@@ -94,6 +94,7 @@ export function createSpeech(clip, provider, show, status) {
     session = {
       windows,
       index: 0,
+      nextBrow: windows[0].start + 600,
       start: performance.now(),
       time,
       mode: "timed",
@@ -174,6 +175,7 @@ export function createSpeech(clip, provider, show, status) {
 
   function frame(now) {
     let accent = 0,
+      raiseBrow = false,
       beat = 0;
     const s = session;
     if (s?.mode === "timed") {
@@ -182,7 +184,14 @@ export function createSpeech(clip, provider, show, status) {
       const range = s.windows[s.index];
       if (!range) stop();
       else if (t < range.start) show(0);
-      else beat = timedPose(t - range.start, s.index, show);
+      else {
+        beat = timedPose(t - range.start, s.index, show);
+        // 발음이 열리는 순간에만 눈썹을 올리고, 상반신의 강세는 바꾸지 않는다.
+        if (t >= s.nextBrow && beat >= 0.5) {
+          raiseBrow = true;
+          s.nextBrow = t + 2200 + Math.random() * 1000;
+        }
+      }
     } else if (s) {
       const t =
         s.mode === "audio"
@@ -202,12 +211,14 @@ export function createSpeech(clip, provider, show, status) {
           show(
             (p < (f.a === 8 ? 0.33 : 0.29) ? f.a : p > 0.76 ? f.c : f.b) || 1,
           );
-          accent = f.accent;
-          beat = Math.sin(p * Math.PI);
+          if (f.b) {
+            accent = f.accent;
+            beat = Math.sin(p * Math.PI);
+          }
         } else show(1);
       }
     }
-    return { accent, beat };
+    return { accent, beat, raiseBrow, speaking: !!session };
   }
   return { frame, speak, talk, stop };
 }

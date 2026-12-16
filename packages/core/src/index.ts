@@ -21,7 +21,12 @@ export interface Character {
 }
 export interface Settings {
   hair?: { bangs?: number; crown?: number };
-  body?: { bobbing?: boolean; breathing?: boolean; followPointer?: boolean };
+  body?: {
+    bobbing?: boolean;
+    eyebrows?: boolean;
+    breathing?: boolean;
+    followPointer?: boolean;
+  };
   expression?: Expression;
   mouthSet?: number;
 }
@@ -60,8 +65,13 @@ export type TalkTiming =
 let nextInstance = 0;
 export class Avatar {
   private readonly settings = {
-    hair: { bangs: 1, crown: 1 },
-    body: { bobbing: false, breathing: true, followPointer: true },
+    hair: { bangs: 2, crown: 2 },
+    body: {
+      bobbing: true,
+      eyebrows: true,
+      breathing: true,
+      followPointer: true,
+    },
     mood: 0,
   };
   private readonly root: HTMLElement;

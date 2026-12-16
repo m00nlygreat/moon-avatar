@@ -32,7 +32,7 @@ const preview = (pose: number, set: number, id: string) => (
 function App() {
   const engine = useRef<Engine | null>(null);
   const [text, setText] = useState(clip.text);
-  const timed = !text.trim();
+  const [timed, setTimed] = useState(false);
   const [seconds, setSeconds] = useState(3);
   const [playing, setPlaying] = useState(false);
   const [message, setMessage] = useState("대기 중");
@@ -43,9 +43,10 @@ function App() {
   const [mood, setMood] = useState(0);
   const [mouth, setMouth] = useState(1);
   const [speed, setSpeed] = useState(1);
-  const [bob, setBob] = useState(false);
-  const [bangs, setBangs] = useState(1);
-  const [crown, setCrown] = useState(1);
+  const [bob, setBob] = useState(true);
+  const [eyebrows, setEyebrows] = useState(true);
+  const [bangs, setBangs] = useState(2);
+  const [crown, setCrown] = useState(2);
   const [follow, setFollow] = useState(true);
   const [breath, setBreath] = useState(true);
   useEffect(() => {
@@ -66,10 +67,12 @@ function App() {
     setVoice("auto");
     setZoom(false);
     setText(clip.text);
+    setTimed(false);
     setSeconds(3);
-    setBob(false);
-    setBangs(1);
-    setCrown(1);
+    setBob(true);
+    setEyebrows(true);
+    setBangs(2);
+    setCrown(2);
     setFollow(true);
     setBreath(true);
   }
@@ -94,7 +97,12 @@ function App() {
               mouthSet={mouth}
               expression={expressions[mood]}
               hair={{ bangs, crown }}
-              body={{ bobbing: bob, breathing: breath, followPointer: follow }}
+              body={{
+                bobbing: bob,
+                eyebrows,
+                breathing: breath,
+                followPointer: follow,
+              }}
               onStatus={(msg, on) => {
                 setPlaying(on);
                 setMessage(msg);
@@ -123,36 +131,25 @@ function App() {
         </div>
         <aside>
           <h1>아바타 목소리</h1>
-          <div className="row">
-            <label htmlFor="line">대사</label>
-            <span id="count">{text.length} / 160</span>
-          </div>
-          <textarea
-            id="line"
-            placeholder="대사를 비우면 지정한 시간 동안 입을 움직입니다."
-            maxLength={160}
-            value={text}
-            onChange={(e) => {
-              stop();
-              setText(e.target.value);
-            }}
-          />
-          <b>표정</b>
-          <div className="choices" id="mood">
-            {moods.map((label, i) => (
+          <div className="choices" role="group" aria-label="말하기 방식">
+            {[false, true].map((withoutText) => (
               <button
-                key={label}
-                onClick={() => setMood(i)}
-                aria-pressed={mood === i}
+                key={String(withoutText)}
+                aria-pressed={timed === withoutText}
+                onClick={() => {
+                  if (timed === withoutText) return;
+                  stop();
+                  setTimed(withoutText);
+                }}
               >
-                {label}
+                {withoutText ? "대사 없이 말하기" : "대사로 말하기"}
               </button>
             ))}
           </div>
           {timed ? (
             <>
               <label className="row" htmlFor="duration">
-                대사 없이 말하기
+                말하기 시간
                 <output>{seconds.toFixed(1)}초</output>
               </label>
               <input
@@ -169,6 +166,36 @@ function App() {
               />
             </>
           ) : (
+            <>
+              <div className="row">
+                <label htmlFor="line">대사</label>
+                <span id="count">{text.length} / 160</span>
+              </div>
+              <textarea
+                id="line"
+                placeholder="말할 대사를 입력하세요."
+                maxLength={160}
+                value={text}
+                onChange={(e) => {
+                  stop();
+                  setText(e.target.value);
+                }}
+              />
+            </>
+          )}
+          <b>표정</b>
+          <div className="choices" id="mood">
+            {moods.map((label, i) => (
+              <button
+                key={label}
+                onClick={() => setMood(i)}
+                aria-pressed={mood === i}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          {!timed && (
             <>
               <label htmlFor="voice">목소리</label>
               <select
@@ -206,7 +233,7 @@ function App() {
             </>
           )}
           <label className="row motion">
-            위아래 떨림
+            말할 때 들썩임
             <input
               type="checkbox"
               role="switch"
@@ -215,8 +242,19 @@ function App() {
               onChange={(e) => setBob(e.target.checked)}
             />
           </label>
+          <label className="row motion">
+            자동 눈썹 움직임
+            <input
+              type="checkbox"
+              role="switch"
+              id="eyebrows"
+              checked={eyebrows}
+              onChange={(e) => setEyebrows(e.target.checked)}
+            />
+          </label>
           <button
             id="play"
+            disabled={!timed && !text.trim()}
             className={playing ? "running" : ""}
             onClick={() =>
               playing

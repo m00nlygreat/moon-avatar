@@ -54,7 +54,7 @@ const avatar = new Avatar("#avatar", { character: moon })
 avatar.configure({
   mouthSet: 1,
   hair: { bangs: 0.8, crown: 0.5 },
-  body: { followPointer: true, bobbing: false, breathing: true }
+  body: { followPointer: true, bobbing: true, eyebrows: true, breathing: true }
 })
 avatar.setExpression("curious")
 avatar.lookAt(300, 200)
