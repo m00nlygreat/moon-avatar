@@ -34,6 +34,8 @@ function App() {
   const [text, setText] = useState(clip.text);
   const [timed, setTimed] = useState(false);
   const [seconds, setSeconds] = useState(3);
+  const [intensity, setIntensity] = useState(1);
+  const [surpriseHold, setSurpriseHold] = useState("0.3");
   const [hold, setHold] = useState("0.5");
   const [playing, setPlaying] = useState(false);
   const [message, setMessage] = useState("대기 중");
@@ -71,6 +73,8 @@ function App() {
     setTimed(false);
     setSeconds(3);
     setHold("0.5");
+    setSurpriseHold("0.3");
+    setIntensity(1);
     setBob(true);
     setEyebrows(true);
     setBangs(2);
@@ -114,30 +118,58 @@ function App() {
             <span id="status" role="status" className={playing ? "active" : ""}>
               {message}
             </span>
-            <div className="shrug-controls">
-              <label>
-                유지
-                <input
-                  type="number"
-                  min="0"
-                  step="0.1"
-                  aria-label="으쓱 유지 시간(초)"
-                  value={hold}
-                  onChange={(e) => setHold(e.target.value)}
-                />
-                초
-              </label>
-              <button
-                id="shrug"
-                disabled={
-                  !hold ||
-                  Number(hold) < 0 ||
-                  !Number.isFinite(Number(hold) * 1000)
-                }
-                onClick={() => engine.current?.shrug(Number(hold))}
-              >
-                어깨 으쓱
-              </button>
+            <div className="actions">
+              <div className="action-controls">
+                <label className="intensity">
+                  놀람 강도
+                  <input
+                    type="range"
+                    aria-label="놀람 강도"
+                    min="0.5"
+                    max="1"
+                    step="0.05"
+                    value={intensity}
+                    onChange={(e) => setIntensity(e.target.valueAsNumber)}
+                  />
+                  <output>{intensity.toFixed(2)}</output>
+                </label>
+              </div>
+              {(
+                [
+                  ["surprise", "놀람", surpriseHold, setSurpriseHold],
+                  ["shrug", "어깨 으쓱", hold, setHold],
+                ] as const
+              ).map(([action, label, value, update]) => (
+                <div key={action} className="action-controls">
+                  <label>
+                    유지
+                    <input
+                      type="number"
+                      min="0"
+                      step="0.1"
+                      aria-label={`${action === "shrug" ? "으쓱" : label} 유지 시간(초)`}
+                      value={value}
+                      onChange={(e) => update(e.target.value)}
+                    />
+                    초
+                  </label>
+                  <button
+                    id={action}
+                    disabled={
+                      !value ||
+                      Number(value) < 0 ||
+                      !Number.isFinite(Number(value) * 1000)
+                    }
+                    onClick={() =>
+                      action === "surprise"
+                        ? engine.current?.surprise(Number(value), intensity)
+                        : engine.current?.shrug(Number(value))
+                    }
+                  >
+                    {label}
+                  </button>
+                </div>
+              ))}
             </div>
             <button id="zoom" onClick={() => setZoom(!zoom)}>
               {zoom ? "전체 보기" : "얼굴 확대"}

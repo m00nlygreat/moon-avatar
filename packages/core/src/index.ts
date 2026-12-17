@@ -7,7 +7,13 @@ export interface Character {
   svg: string;
   labels: readonly string[];
   sets: readonly { name: string }[];
-  draw: (pose: number, id: string, preview: boolean, set: number) => string;
+  draw: (
+    pose: number,
+    id: string,
+    preview: boolean,
+    set: number,
+    surprise?: number,
+  ) => string;
   createHair: (actor: SVGSVGElement) => {
     reset: () => void;
     moveHair: (
@@ -63,6 +69,15 @@ export interface SpeechProvider {
 export const browserSpeechProvider: SpeechProvider = browserProvider;
 export type TalkTiming =
   number | readonly (readonly [startMs: number, endMs: number])[];
+function holdMilliseconds(seconds: number) {
+  if (
+    !Number.isFinite(seconds) ||
+    seconds < 0 ||
+    !Number.isFinite(seconds * 1000)
+  )
+    throw RangeError("유지 시간은 0초 이상의 숫자여야 합니다.");
+  return seconds * 1000;
+}
 let nextInstance = 0;
 export class Avatar {
   private readonly settings = {
@@ -82,6 +97,8 @@ export class Avatar {
   private readonly prefix = "moon" + ++nextInstance + "-";
   private raf = 0;
   private disposed = false;
+  private requestedPose = 0;
+  private surpriseAmount = 0;
   private pose = -1;
   private set = 1;
   constructor(
@@ -124,15 +141,23 @@ export class Avatar {
         return;
       }
       const speech = this.speech.frame(now);
-      this.motion.frame(now, this.pose, speech);
+      const reaction = this.motion.frame(now, this.requestedPose, speech);
+      if (this.surpriseAmount !== reaction) {
+        this.surpriseAmount = reaction;
+        this.render(this.requestedPose, true);
+      }
       if (!this.disposed) this.raf = requestAnimationFrame(frame);
     };
     this.raf = requestAnimationFrame(frame);
   }
   private render(p: number, force = false) {
-    if (this.disposed || (!force && p === this.pose)) return;
+    if (this.disposed) return;
     if (!Number.isInteger(p) || !this.options.character.labels[p])
       throw RangeError("잘못된 입 모양");
+    this.requestedPose = p;
+    if (this.surpriseAmount) p = 5;
+    if (!force && p === this.pose) return;
+    const changed = this.pose !== p;
     this.pose = p;
     const prefix = this.prefix;
     this.actor
@@ -141,9 +166,15 @@ export class Avatar {
         (path) => (path.style.clipPath = p ? "url(#" + prefix + "jaw)" : ""),
       );
     this.actor.querySelector("#" + prefix + "mouth")!.innerHTML = p
-      ? this.options.character.draw(p, prefix + "live", false, this.set)
+      ? this.options.character.draw(
+          p,
+          prefix + "live",
+          false,
+          this.set,
+          this.surpriseAmount,
+        )
       : "";
-    this.options.onPose?.(p);
+    if (changed) this.options.onPose?.(p);
   }
   configure({ hair, body, mouthSet, expression }: Settings) {
     Object.assign(this.settings.hair, hair);
@@ -153,7 +184,7 @@ export class Avatar {
       if (!this.options.character.sets[mouthSet])
         throw RangeError("잘못된 입 모양 세트");
       this.set = mouthSet;
-      if (this.pose >= 0) this.render(this.pose, true);
+      if (this.pose >= 0) this.render(this.requestedPose, true);
     }
   }
   setExpression(value: Expression) {
@@ -167,14 +198,14 @@ export class Avatar {
   }
   /** 어깨를 올린 뒤 유지할 시간(초). 기본값은 0.5초. */
   shrug(holdSeconds = 0.5) {
+    if (!this.disposed) this.motion.shrug(holdMilliseconds(holdSeconds));
+  }
+  /** 놀람 유지 시간(기본 0.3초)과 강도(0.5~1, 기본 1). */
+  surprise(holdSeconds = 0.3, intensity = 1) {
     if (this.disposed) return;
-    if (
-      !Number.isFinite(holdSeconds) ||
-      holdSeconds < 0 ||
-      holdSeconds > Number.MAX_VALUE / 1000
-    )
-      throw RangeError("으쓱 유지 시간은 0초 이상의 숫자여야 합니다.");
-    this.motion.shrug(holdSeconds * 1000);
+    if (!Number.isFinite(intensity) || intensity < 0.5 || intensity > 1)
+      throw RangeError("놀람 강도는 0.5 이상 1 이하의 숫자여야 합니다.");
+    this.motion.surprise(holdMilliseconds(holdSeconds), intensity);
   }
   showPose(p: number) {
     this.stop();

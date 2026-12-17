@@ -45,6 +45,52 @@ test("독립 HTML과 SDK", { timeout: 40000 }, async () => {
     await trigger.evaluate((button) => button.click());
     assert.equal(await after(1700), peak);
     assert.equal(await after(500), rest);
+    const surprise = p.locator("#surprise");
+    const duration = p.getByLabel("놀람 유지 시간(초)");
+    const opening = p.locator('.stage [id$="-mouth"] > g > path:first-child');
+    assert.equal(await duration.inputValue(), "0.3");
+    await surprise.evaluate((button) => button.click());
+    const mouthWidth = () =>
+      opening.evaluate((el) => el.getBoundingClientRect().width);
+    await after(20);
+    const contour = p.locator('.stage [id$="-mouth"] > path').last();
+    const smallContour = await contour.getAttribute("d");
+    const small = await mouthWidth();
+    await after(40);
+    const middle = await mouthWidth();
+    const raised = await after(70);
+    assert.ok(small > 0 && small < middle && middle < (await mouthWidth()));
+    assert.notEqual(await contour.getAttribute("d"), smallContour);
+    const fullWidth = await mouthWidth();
+    assert.notEqual(raised, rest);
+    assert.notEqual(raised, peak);
+    assert.equal(await opening.count(), 1);
+    assert.equal(
+      await p.locator('.stage [id$="-lid0"]').getAttribute("transform"),
+      "translate(0 -82)",
+    );
+    assert.equal(await after(280), raised);
+    assert.notEqual(await after(100), raised);
+    assert.equal(await after(200), rest);
+    assert.equal(await opening.count(), 0);
+    await duration.fill("1.2");
+    await surprise.evaluate((button) => button.click());
+    assert.equal(await after(1300), raised);
+    assert.equal(await after(300), rest);
+    const intensity = p.getByLabel("놀람 강도", { exact: true });
+    assert.equal(await intensity.inputValue(), "1");
+    await intensity.fill("0.5");
+    await surprise.evaluate((button) => button.click());
+    const mild = await after(150);
+    assert.notEqual(mild, rest);
+    assert.notEqual(mild, raised);
+    assert.ok((await mouthWidth()) < fullWidth);
+    assert.equal(
+      await p.locator('.stage [id$="-lid0"]').getAttribute("transform"),
+      "translate(0 -29)",
+    );
+    assert.equal(await after(1100), mild);
+    assert.equal(await after(400), rest);
     await p.clock.resume();
     await p.emulateMedia({ reducedMotion: "reduce" });
     for (const toggle of ["#bob", "#eyebrows"]) {

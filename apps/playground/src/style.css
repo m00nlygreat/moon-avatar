@@ -208,7 +208,7 @@ input {
   height: 12px;
   border-radius: 2px;
 }
-.shrug-controls,
+.action-controls,
 #zoom,
 #status {
   position: absolute;
@@ -219,26 +219,46 @@ input {
   border-radius: 30px;
   padding: 9px 15px;
 }
-.shrug-controls {
-  top: auto;
+.actions {
+  position: absolute;
   bottom: 18px;
   right: 18px;
+  display: grid;
+  gap: 6px;
+}
+.action-controls {
+  position: static;
   display: flex;
   align-items: center;
   gap: 10px;
   padding: 5px 5px 5px 14px;
 }
-.shrug-controls label {
+.action-controls label {
   font-size: inherit;
 }
-.shrug-controls input {
+.action-controls input {
   width: 58px;
   margin: 0 4px;
   padding: 4px;
   border: 0;
   border-radius: 6px;
 }
-#shrug {
+.action-controls .intensity {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  padding-right: 9px;
+  font-variant-numeric: tabular-nums;
+}
+.intensity output {
+  color: white;
+}
+.intensity input {
+  flex: 1;
+  accent-color: #ffd141;
+}
+.action-controls button {
+  flex: 1;
   padding: 7px 12px;
   border-radius: 20px;
   color: #15213b;

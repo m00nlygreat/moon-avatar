@@ -156,7 +156,7 @@ function teethAlongLip(x, force) {
   }
   return row;
 }
-function draw(index, id, preview = false, set = 1) {
+function draw(index, id, preview = false, set = 1, surprise = 0) {
   const style = sets[set];
   const skin = (d) =>
     preview
@@ -170,6 +170,28 @@ function draw(index, id, preview = false, set = 1) {
       skin(upper + " C390 735 449 721 459 780") +
       path("M410 683 " + style.closed)
     );
+  if (index === 5 && surprise) {
+    // 볼에서 턱까지 이어지는 윤곽과 입꼬리를 같은 기준점에서 움직인다.
+    const scale = 0.65 + 0.35 * surprise;
+    const x = 408 - 6 * surprise;
+    const y = 694 + 3 * surprise;
+    const lip = x - 32 * scale - 16;
+    const chin = y + 29 * scale + 14;
+    const outline =
+      `M338 601 C317 650 312 680 ${lip} ${y + 4} ` +
+      `C${lip + 5} ${chin - 10} 390 ${chin} 416 ${chin + 3} ` +
+      `Q451 ${chin + 7} 459 780`;
+    return (
+      skin(outline) +
+      `<g transform="translate(${x} ${y - 8}) scale(${scale}) translate(15 0) scale(-1 1)">` +
+      path(
+        "M-28 12 C-29 -10 4 -30 43 -21 C22 -20 13 -14 9 2 C5 20 -3 27 -15 26 C-23 25 -28 20 -28 12Z",
+        "#100d0f",
+        'stroke="#100d0f" stroke-width="4" stroke-linejoin="round"',
+      ) +
+      "</g>"
+    );
+  }
   // 모은 입술은 얼굴 윤곽을 끊지 않는다. 작은 입 안쪽만 따로 그린다.
   if (index === 5 || index === 6) {
     const tight = index === 6;

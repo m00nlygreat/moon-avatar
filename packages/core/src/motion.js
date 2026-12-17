@@ -1,3 +1,33 @@
+function createGesture(riseMs, fallMs) {
+  let start = -Infinity,
+    release = -Infinity,
+    peak = 1,
+    from = 0,
+    amount = 0;
+  const smooth = (t) => t * t * (3 - 2 * t);
+  return {
+    play(holdMs, intensity = 1) {
+      peak = intensity;
+      from = amount;
+      start = performance.now() - (from === peak ? riseMs : 0);
+      release = start + riseMs + holdMs;
+    },
+    sample(now) {
+      const elapsed = Math.max(0, now - start);
+      if (now >= release + fallMs) amount = 0;
+      else if (elapsed < riseMs)
+        amount = from + (peak - from) * smooth(elapsed / riseMs);
+      else if (now < release) amount = peak;
+      else amount = peak * (1 - smooth((now - release) / fallMs));
+      return amount;
+    },
+    reset() {
+      release = -Infinity;
+      amount = 0;
+    },
+  };
+}
+
 export function createMotion(actor, $, options, hair) {
   let x = 0,
     y = 0,
@@ -8,21 +38,8 @@ export function createMotion(actor, $, options, hair) {
     tilt = 0,
     lift = 0;
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
-  const riseMs = 230,
-    fallMs = 430;
-  let shrugStart = -Infinity,
-    releaseAt = -Infinity,
-    shrugFrom = 0,
-    shrug = 0;
-  function shrugAt(now) {
-    if (now >= releaseAt + fallMs) return 0;
-    const smooth = (t) => t * t * (3 - 2 * t);
-    const elapsed = Math.max(0, now - shrugStart);
-    if (elapsed < riseMs)
-      return shrugFrom + (1 - shrugFrom) * smooth(elapsed / riseMs);
-    if (now < releaseAt) return 1;
-    return 1 - smooth((now - releaseAt) / fallMs);
-  }
+  const shrug = createGesture(230, 430);
+  const surprise = createGesture(120, 260);
 
   let leanX = 0,
     leanY = 0,
@@ -34,7 +51,7 @@ export function createMotion(actor, $, options, hair) {
     browMood = 0,
     browScale = 1,
     previousAccent = 0;
-  function moveBody(now, beat, emphasis) {
+  function moveBody(now, beat, emphasis, reaction) {
     const dt = Math.min(50, now - previousFrame);
     previousFrame = now;
     if (reduced.matches) {
@@ -45,8 +62,8 @@ export function createMotion(actor, $, options, hair) {
     const ease = 1 - Math.pow(0.94, dt * 0.06);
     leanX += (dx - leanX) * ease;
     leanY += (dy - leanY) * ease;
-    shrug = shrugAt(now);
-    hair.moveHair(now, dt, leanX, leanY, options.hair, shrug);
+    const shoulders = Math.max(shrug.sample(now), reaction * 0.22);
+    hair.moveHair(now, dt, leanX, leanY, options.hair, shoulders);
     const breathe = options.body.breathing ? Math.sin(now / 900) * 0.006 : 0;
     // 음절마다 흔들리지 않도록 간격을 두고, 강세에서는 더 크게 반응한다.
     const onset = beat >= 0.35 && previousBeat < 0.35;
@@ -61,7 +78,7 @@ export function createMotion(actor, $, options, hair) {
     actor.style.transform =
       `translate(${leanX * 2}%, ${leanY * 1.2 + bob}%) perspective(900px) ` +
       `rotateY(${leanX * 12}deg) rotateX(${-leanY * 7}deg) rotate(${leanX * 2.5}deg) ` +
-      `scale(${1 + breathe * 0.5}, ${1 + breathe})`;
+      `scale(${1 + breathe * 0.5}, ${1 + breathe + reaction * 0.013})`;
   }
 
   function lookAt(clientX, clientY) {
@@ -81,8 +98,8 @@ export function createMotion(actor, $, options, hair) {
   }
   function reduce() {
     if (reduced.matches) {
-      releaseAt = -Infinity;
-      shrug = 0;
+      shrug.reset();
+      surprise.reset();
       hair.reset();
     }
   }
@@ -106,13 +123,15 @@ export function createMotion(actor, $, options, hair) {
       dx = 0.27 * Math.sin(now / 1100);
       dy = 0;
     }
-    moveBody(now, beat, emphasis);
+    const reaction = surprise.sample(now);
+    moveBody(now, beat, emphasis, reaction);
     x += (dx - x) * 0.1;
     y += (dy - y) * 0.1;
     if (now > blink + 300) blink = now + 2300 + Math.random() * 3100;
-    const shut = reduced.matches
-      ? 0
-      : Math.max(0, 1 - Math.abs(now - blink - 150) / 150);
+    const shut =
+      reduced.matches || reaction > 0
+        ? 0
+        : Math.max(0, 1 - Math.abs(now - blink - 150) / 150);
     tilt += ([0, -2, 4, 0][m] - tilt) * 0.13;
     lift +=
       ([0, -22, -16, 11][m] * (options.mood ? 1 : browScale) -
@@ -124,6 +143,11 @@ export function createMotion(actor, $, options, hair) {
           : 0) -
         lift) *
       0.16;
+    const browY = lift + (-35 - lift) * reaction;
+    // 최소 강도에서도 기존 표정과 관계없이 눈꺼풀 높이를 일정하게 맞춘다.
+    const lidLift = reaction * (34 + 48 * reaction);
+    const restingLidWeight = Math.max(0, 1 - 2 * reaction);
+    const angle = tilt * (1 - reaction);
     for (const side of [0, 1]) {
       $("pupil" + side).setAttribute(
         "transform",
@@ -132,35 +156,38 @@ export function createMotion(actor, $, options, hair) {
       $("lid" + side).setAttribute(
         "transform",
         "translate(0 " +
-          (shut * 86 + (1 - shut) * (lift - (side ? tilt * 3 : 0))) +
+          (restingLidWeight *
+            (shut * 86 + (1 - shut) * (lift - (side ? tilt * 3 : 0))) -
+            lidLift) +
           ")",
       );
     }
     $("brow").setAttribute(
       "transform",
       "translate(0 " +
-        (lift - tilt * 2) +
+        (browY - angle * 2) +
         ") rotate(" +
-        (-tilt * 2 + (m === 3 ? 8 : 0)) +
+        (-angle * 2 + (m === 3 ? 8 * (1 - reaction) : 0)) +
         " 620 350)",
     );
     $("leftBrow").setAttribute(
       "transform",
       "translate(0 " +
-        (lift + tilt * 2) +
+        (browY + angle * 2) +
         ") rotate(" +
-        (m === 3 ? -8 : tilt * 2) +
+        (m === 3 ? -8 * (1 - reaction) : angle * 2) +
         " 390 350)",
     );
+    return reaction;
   }
   return {
     lookAt,
     frame,
     shrug(holdMs) {
-      if (reduced.matches) return;
-      shrugFrom = shrug;
-      shrugStart = performance.now() - (shrug === 1 ? riseMs : 0);
-      releaseAt = shrugStart + riseMs + holdMs;
+      if (!reduced.matches) shrug.play(holdMs);
+    },
+    surprise(holdMs, intensity) {
+      if (!reduced.matches) surprise.play(holdMs, intensity);
     },
     blink() {
       blink = performance.now() + 150;
