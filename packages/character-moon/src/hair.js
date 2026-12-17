@@ -1,6 +1,31 @@
+const armLift = 54;
+const sleeveLift = 92;
+
+// 어깨 끝은 소매와 함께 올리고, 목의 앞쪽은 턱 아래에서만 움직인다.
+function shoulderLift(x, y) {
+  const clamp = (v) => Math.max(0, Math.min(1, v));
+  // 옷깃의 안쪽과 바깥쪽 곡선은 같은 거리만큼 평행 이동한다.
+  const lift =
+    17 +
+    (armLift - 17) * clamp((390 - x) / 33) +
+    45 * clamp((x - 510) / 190) +
+    (sleeveLift - 62) * clamp((x - 855) / 145);
+  const clearance = x < 700 ? (y - 780) * 0.85 : (y - 660) * 0.62;
+  return Math.min(lift * clamp((1254 - y) / 210), Math.max(0, clearance));
+}
+
 export function createHair(actor) {
+  const armCup = actor.querySelector("[data-arm-cup]");
+  const sleeve = actor.querySelector("[data-outer-sleeve]");
+  function moveArms(amount) {
+    armCup.setAttribute(
+      "transform",
+      `translate(${-18 * amount} ${-armLift * amount})`,
+    );
+    sleeve.setAttribute("transform", `translate(0 ${-sleeveLift * amount})`);
+  }
   // 원본의 검은 외곽선, 이마, 머리색이 경로를 공유하므로 같은 좌표에는 같은 변위를 적용한다.
-  function prepareHair(path) {
+  function preparePath(path, includeShoulders) {
     const original = path.getAttribute("d");
     if (!/^[MLCZ0-9.\s]+$/.test(original)) return null;
     const fragments = [],
@@ -14,19 +39,24 @@ export function createHair(actor) {
         fade((175 - y) / 140) * (0.75 + 0.5 * fade((x - 600) / 180));
       const fringe =
         fade((y - 125) / 145) * fade((325 - y) / 42) * fade((850 - x) / 150);
-      if (!crown && !fringe) continue;
+      const shoulder = includeShoulders ? shoulderLift(x, y) : 0;
+      if (!crown && !fringe && !shoulder) continue;
       fragments.push(original.slice(cursor, match.index));
-      points.push({ x, y, crown, fringe, arc: (x - 510) / 400 });
+      points.push({ x, y, crown, fringe, shoulder, arc: (x - 510) / 400 });
       cursor = match.index + match[0].length;
     }
     if (!points.length) return null;
     fragments.push(original.slice(cursor));
     return { path, original, fragments, points };
   }
-  const hairPaths = Array.from(
-    actor.querySelectorAll(":scope > path"),
-    prepareHair,
-  ).filter(Boolean);
+  const paths = Array.from(actor.querySelectorAll(":scope > path"));
+  const hairPaths = paths
+    .map((path) => preparePath(path, false))
+    .filter(Boolean);
+  const shrugPaths = paths
+    .map((path) => preparePath(path, true))
+    .filter(Boolean);
+  let lastShrug = 0;
   const crown = { x: 0, y: 0, vx: 0, vy: 0 };
   const fringe = { x: 0, y: 0, vx: 0, vy: 0 };
   function spring(part, frequency, dt, leanX, leanY) {
@@ -41,7 +71,7 @@ export function createHair(actor) {
     }
   }
   let lastHairShift = null;
-  function moveHair(now, dt, leanX, leanY, options) {
+  function moveHair(now, dt, leanX, leanY, options, shrug = 0) {
     spring(crown, 19, dt, leanX, leanY);
     spring(fringe, 12, dt, leanX, leanY);
     const cx = 17 * (crown.x - leanX) + 1.5 * Math.sin(now / 1360);
@@ -51,12 +81,16 @@ export function createHair(actor) {
     // 정지에 가까울 때는 보이지 않는 작은 차이로 SVG를 다시 그리지 않는다.
     const shiftNow = [cx, cy, fx, fy, options.crown, options.bangs];
     if (
+      shrug === lastShrug &&
       lastHairShift &&
       shiftNow.every((v, i) => Math.abs(v - lastHairShift[i]) < 0.16)
     )
       return;
     lastHairShift = shiftNow;
-    for (const { path, fragments, points } of hairPaths) {
+    const activePaths = shrug || lastShrug ? shrugPaths : hairPaths;
+    if (shrug !== lastShrug) moveArms(shrug);
+    lastShrug = shrug;
+    for (const { path, fragments, points } of activePaths) {
       let d = fragments[0];
       for (let i = 0; i < points.length; i++) {
         const p = points[i];
@@ -65,7 +99,8 @@ export function createHair(actor) {
         const rise =
           options.crown * p.crown * cy +
           options.bangs * p.fringe * fy -
-          p.arc * shift * 0.35;
+          p.arc * shift * 0.35 -
+          p.shoulder * shrug;
         d +=
           (p.x + shift).toFixed(2) +
           " " +
@@ -76,8 +111,10 @@ export function createHair(actor) {
     }
   }
   function reset() {
+    moveArms(0);
     lastHairShift = null;
-    for (const { path, original } of hairPaths)
+    lastShrug = 0;
+    for (const { path, original } of shrugPaths)
       path.setAttribute("d", original);
   }
   return { moveHair, reset };

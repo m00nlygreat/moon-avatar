@@ -208,6 +208,7 @@ input {
   height: 12px;
   border-radius: 2px;
 }
+.shrug-controls,
 #zoom,
 #status {
   position: absolute;
@@ -217,6 +218,30 @@ input {
   font-size: 13px;
   border-radius: 30px;
   padding: 9px 15px;
+}
+.shrug-controls {
+  top: auto;
+  bottom: 18px;
+  right: 18px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 5px 5px 14px;
+}
+.shrug-controls label {
+  font-size: inherit;
+}
+.shrug-controls input {
+  width: 58px;
+  margin: 0 4px;
+  padding: 4px;
+  border: 0;
+  border-radius: 6px;
+}
+#shrug {
+  padding: 7px 12px;
+  border-radius: 20px;
+  color: #15213b;
 }
 #zoom {
   right: 18px;

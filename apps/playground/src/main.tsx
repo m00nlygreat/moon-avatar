@@ -34,6 +34,7 @@ function App() {
   const [text, setText] = useState(clip.text);
   const [timed, setTimed] = useState(false);
   const [seconds, setSeconds] = useState(3);
+  const [hold, setHold] = useState("0.5");
   const [playing, setPlaying] = useState(false);
   const [message, setMessage] = useState("대기 중");
   const [voice, setVoice] = useState("auto");
@@ -69,6 +70,7 @@ function App() {
     setText(clip.text);
     setTimed(false);
     setSeconds(3);
+    setHold("0.5");
     setBob(true);
     setEyebrows(true);
     setBangs(2);
@@ -112,6 +114,31 @@ function App() {
             <span id="status" role="status" className={playing ? "active" : ""}>
               {message}
             </span>
+            <div className="shrug-controls">
+              <label>
+                유지
+                <input
+                  type="number"
+                  min="0"
+                  step="0.1"
+                  aria-label="으쓱 유지 시간(초)"
+                  value={hold}
+                  onChange={(e) => setHold(e.target.value)}
+                />
+                초
+              </label>
+              <button
+                id="shrug"
+                disabled={
+                  !hold ||
+                  Number(hold) < 0 ||
+                  !Number.isFinite(Number(hold) * 1000)
+                }
+                onClick={() => engine.current?.shrug(Number(hold))}
+              >
+                어깨 으쓱
+              </button>
+            </div>
             <button id="zoom" onClick={() => setZoom(!zoom)}>
               {zoom ? "전체 보기" : "얼굴 확대"}
             </button>

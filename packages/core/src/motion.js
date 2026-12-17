@@ -8,6 +8,21 @@ export function createMotion(actor, $, options, hair) {
     tilt = 0,
     lift = 0;
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+  const riseMs = 230,
+    fallMs = 430;
+  let shrugStart = -Infinity,
+    releaseAt = -Infinity,
+    shrugFrom = 0,
+    shrug = 0;
+  function shrugAt(now) {
+    if (now >= releaseAt + fallMs) return 0;
+    const smooth = (t) => t * t * (3 - 2 * t);
+    const elapsed = Math.max(0, now - shrugStart);
+    if (elapsed < riseMs)
+      return shrugFrom + (1 - shrugFrom) * smooth(elapsed / riseMs);
+    if (now < releaseAt) return 1;
+    return 1 - smooth((now - releaseAt) / fallMs);
+  }
 
   let leanX = 0,
     leanY = 0,
@@ -30,7 +45,8 @@ export function createMotion(actor, $, options, hair) {
     const ease = 1 - Math.pow(0.94, dt * 0.06);
     leanX += (dx - leanX) * ease;
     leanY += (dy - leanY) * ease;
-    hair.moveHair(now, dt, leanX, leanY, options.hair);
+    shrug = shrugAt(now);
+    hair.moveHair(now, dt, leanX, leanY, options.hair, shrug);
     const breathe = options.body.breathing ? Math.sin(now / 900) * 0.006 : 0;
     // 음절마다 흔들리지 않도록 간격을 두고, 강세에서는 더 크게 반응한다.
     const onset = beat >= 0.35 && previousBeat < 0.35;
@@ -64,7 +80,11 @@ export function createMotion(actor, $, options, hair) {
     }
   }
   function reduce() {
-    if (reduced.matches) hair.reset();
+    if (reduced.matches) {
+      releaseAt = -Infinity;
+      shrug = 0;
+      hair.reset();
+    }
   }
   window.addEventListener("pointermove", pointer);
   reduced.addEventListener("change", reduce);
@@ -136,6 +156,12 @@ export function createMotion(actor, $, options, hair) {
   return {
     lookAt,
     frame,
+    shrug(holdMs) {
+      if (reduced.matches) return;
+      shrugFrom = shrug;
+      shrugStart = performance.now() - (shrug === 1 ? riseMs : 0);
+      releaseAt = shrugStart + riseMs + holdMs;
+    },
     blink() {
       blink = performance.now() + 150;
     },

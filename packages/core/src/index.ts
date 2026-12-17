@@ -16,6 +16,7 @@ export interface Character {
       x: number,
       y: number,
       settings: { crown: number; bangs: number },
+      shrug: number,
     ) => void;
   };
 }
@@ -163,6 +164,17 @@ export class Avatar {
   }
   blink() {
     this.motion.blink();
+  }
+  /** 어깨를 올린 뒤 유지할 시간(초). 기본값은 0.5초. */
+  shrug(holdSeconds = 0.5) {
+    if (this.disposed) return;
+    if (
+      !Number.isFinite(holdSeconds) ||
+      holdSeconds < 0 ||
+      holdSeconds > Number.MAX_VALUE / 1000
+    )
+      throw RangeError("으쓱 유지 시간은 0초 이상의 숫자여야 합니다.");
+    this.motion.shrug(holdSeconds * 1000);
   }
   showPose(p: number) {
     this.stop();

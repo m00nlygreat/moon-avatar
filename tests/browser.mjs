@@ -16,10 +16,37 @@ test("독립 HTML과 SDK", { timeout: 40000 }, async () => {
     p.on("console", (m) => {
       if (m.type() === "error") errors.push(m.text().slice(0, 200));
     });
+    await p.clock.install({ time: new Date("2026-01-01T00:00:00Z") });
     await p.goto(
       new URL("../apps/playground/dist/index.html", import.meta.url).href,
     );
     await p.waitForSelector(".stage svg");
+    const shoulder = p.locator('.stage svg > path[fill="#232d59"]').first();
+    const rest = await shoulder.getAttribute("d");
+    const trigger = p.getByRole("button", { name: "어깨 으쓱" });
+    await trigger.click();
+    await p.evaluate(() => new Promise(requestAnimationFrame));
+    assert.equal(await shoulder.getAttribute("d"), rest);
+    await p.emulateMedia({ reducedMotion: "no-preference" });
+    await p.clock.pauseAt(new Date("2026-01-01T00:01:00Z"));
+    const hold = p.getByLabel("으쓱 유지 시간(초)");
+    assert.equal(await hold.inputValue(), "0.5");
+    const after = async (ms) => {
+      await p.clock.fastForward(ms);
+      return shoulder.getAttribute("d");
+    };
+    await trigger.evaluate((button) => button.click());
+    const peak = await after(250);
+    assert.notEqual(peak, rest);
+    assert.equal(await after(450), peak);
+    assert.notEqual(await after(100), peak);
+    assert.equal(await after(400), rest);
+    await hold.fill("1.5");
+    await trigger.evaluate((button) => button.click());
+    assert.equal(await after(1700), peak);
+    assert.equal(await after(500), rest);
+    await p.clock.resume();
+    await p.emulateMedia({ reducedMotion: "reduce" });
     for (const toggle of ["#bob", "#eyebrows"]) {
       assert.ok(await p.isChecked(toggle));
       await p.click(toggle);
@@ -41,6 +68,7 @@ test("독립 HTML과 SDK", { timeout: 40000 }, async () => {
         await btn.click();
     }
     await p.click("#reset");
+    assert.equal(await hold.inputValue(), "0.5");
     assert.ok(await p.isChecked("#bob"));
     assert.ok(await p.isChecked("#eyebrows"));
     assert.deepEqual(await hairValues(), ["2", "2"]);
@@ -73,23 +101,101 @@ test("독립 HTML과 SDK", { timeout: 40000 }, async () => {
     await p.setViewportSize({ width: 375, height: 812 });
     assert(await p.evaluate(() => document.body.scrollWidth <= 375));
     assert.deepEqual(errors, []);
-    await p.goto("about:blank");
-    await p.emulateMedia({ reducedMotion: "no-preference" });
-    await p.setContent('<div id="a"></div><div id="b"></div>');
+    await p.close();
+    // 발화 동작은 가상 시계의 영향을 받지 않는 새 컨텍스트에서 검증한다.
+    const sdk = await b.newPage({ reducedMotion: "no-preference" });
+    await sdk.setContent('<div id="a"></div><div id="b"></div>');
     const source = async (n) =>
       "data:text/javascript;base64," +
       (
         await readFile(new URL("../dist/" + n + "/index.js", import.meta.url))
       ).toString("base64");
-    await p.evaluate(
+    await sdk.evaluate(
       async ([a, b]) => {
         const { Avatar } = await import(a),
           { moon } = await import(b);
+        const host = document.querySelector("#a");
+        host.innerHTML = moon.svg;
+        const actor = host.querySelector("svg");
+        const motion = moon.createHair(actor);
+        const parts = ["arm", "cup", "outerSleeve"].map((id) =>
+          actor.querySelector("#" + id),
+        );
+        const bounds = () =>
+          parts.map((part) => {
+            const { x, y, width, height } = part.getBBox();
+            const matrix = part.getCTM();
+            return {
+              x: x + matrix.e / matrix.a,
+              y: y + matrix.f / matrix.d,
+              width,
+              height,
+            };
+          });
+        const original = bounds();
+        const jaw = () =>
+          Array.from(actor.querySelectorAll(".base"), (path) =>
+            Array.from(
+              path.getAttribute("d").matchAll(/(\d+\.\d+) (\d+\.\d+)/g),
+            )
+              .filter(([, x, y]) => x < 700 && y >= 600 && y <= 780)
+              .map(([point]) => point)
+              .join(" "),
+          ).join(" ");
+        const originalJaw = jaw();
+        const collarPoints = () =>
+          Array.from(
+            actor
+              .querySelector('svg > path[fill="#232d59"]')
+              .getAttribute("d")
+              .matchAll(/(\d+\.\d+) (\d+\.\d+)/g),
+            ([, x, y]) => [+x, +y],
+          ).filter(([x]) => x >= 700);
+        const originalCollar = collarPoints();
+        for (const s of [0.5, 1, 0.25, 0]) {
+          motion.moveHair(0, 16, 0, 0, { crown: 0, bangs: 0 }, s);
+          const positions = bounds();
+          const near = (a, b) => Math.abs(a - b) < 0.01;
+          positions.forEach(({ width, height, y }, i) => {
+            if (
+              !near(width, original[i].width) ||
+              !near(height, original[i].height) ||
+              (s ? y >= original[i].y : !near(y, original[i].y))
+            )
+              throw Error("팔, 컵 또는 소매의 길이와 이동 오류");
+          });
+          for (const axis of ["x", "y"]) {
+            if (
+              !near(
+                positions[0][axis] - positions[1][axis],
+                original[0][axis] - original[1][axis],
+              )
+            )
+              throw Error("손과 컵이 분리됨");
+          }
+          if (!originalJaw || jaw() !== originalJaw) throw Error("턱 변형");
+          const collar = collarPoints();
+          const lift = originalCollar[0][1] - collar[0][1];
+          if (
+            originalCollar.some(
+              ([x, y], i) =>
+                x !== collar[i][0] || !near(y - collar[i][1], lift),
+            )
+          )
+            throw Error("오른쪽 옷깃 변형");
+        }
         const first = new Avatar("#a", { character: moon }),
           second = new Avatar("#b", { character: moon });
         second.configure({ body: { bobbing: false, eyebrows: false } });
         first.talk(2500);
         second.talk(2500);
+        const collar = (id) =>
+          document
+            .querySelector(id + ' svg > path[fill="#232d59"]')
+            .getAttribute("d");
+        const rest = collar("#b");
+        first.shrug();
+        let retriggered = false;
         const sample = (id) => [
           document.querySelector(id + " svg").style.transform.split(")")[0],
           document
@@ -100,10 +206,17 @@ test("독립 HTML과 SDK", { timeout: 40000 }, async () => {
         const start = performance.now();
         while (performance.now() - start < 1500) {
           await new Promise(requestAnimationFrame);
+          if (collar("#b") !== rest) throw Error("다른 아바타의 어깨가 움직임");
+          if (!retriggered && collar("#a") !== rest) {
+            first.shrug(0);
+            retriggered = true;
+          }
           [...sample("#a"), ...sample("#b")].forEach((v, i) =>
             values[i].add(v),
           );
         }
+        if (!retriggered || collar("#a") !== rest)
+          throw Error("어깨 으쓱 재생 오류");
         if (
           values[0].size < 2 ||
           values[1].size < 2 ||
