@@ -226,12 +226,13 @@ export function AvatarCharacterMotion({
 
       const ox = look.x * (look.x > 0 ? PUPIL_RANGE.right : PUPIL_RANGE.left);
       const oy = look.y * (look.y > 0 ? PUPIL_RANGE.down : PUPIL_RANGE.up);
+      const lidY = blink * LID_TRAVEL + (1 - blink) * Math.min(0, oy);
       sides.forEach((side, i) => {
         pupils[i]!.setAttribute("cx", (PUPIL_BASE[side].x + ox).toFixed(2));
         pupils[i]!.setAttribute("cy", (PUPIL_BASE[side].y + oy).toFixed(2));
         lids[i]!.setAttribute(
           "transform",
-          `translate(0 ${(blink * LID_TRAVEL).toFixed(2)})`,
+          `translate(0 ${lidY.toFixed(2)})`,
         );
       });
 

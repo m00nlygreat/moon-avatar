@@ -21,6 +21,11 @@ test("독립 HTML과 SDK", { timeout: 40000 }, async () => {
       new URL("../apps/playground/dist/index.html", import.meta.url).href,
     );
     await p.waitForSelector(".stage svg");
+    const actor = p.locator(".stage svg").first();
+    await p.click("#exit");
+    assert.ok(await actor.isHidden());
+    await p.click("#enter");
+    assert.ok(await actor.isVisible());
     const shoulder = p.locator('.stage svg > path[fill="#232d59"]').first();
     const rest = await shoulder.getAttribute("d");
     const trigger = p.getByRole("button", { name: "어깨 으쓱" });
@@ -91,8 +96,37 @@ test("독립 HTML과 SDK", { timeout: 40000 }, async () => {
     );
     assert.equal(await after(1100), mild);
     assert.equal(await after(400), rest);
+    const offset = () =>
+      actor.evaluate((el) =>
+        parseFloat(el.style.translate.split(" ")[1] || "0"),
+      );
+    await p.locator("#exit").evaluate((button) => button.click());
+    await after(140);
+    assert.ok((await offset()) > 0 && (await offset()) < 110);
+    await after(160);
+    assert.ok(await actor.isHidden());
+    await p.locator("#enter").evaluate((button) => button.click());
+    await after(100);
+    assert.ok(await actor.isVisible());
+    assert.ok((await offset()) > 0 && (await offset()) < 110);
+    await after(350);
+    assert.equal(await offset(), 0);
     await p.clock.resume();
     await p.emulateMedia({ reducedMotion: "reduce" });
+    await p.mouse.move(200, 0);
+    await p.waitForFunction(
+      () =>
+        document
+          .querySelector('.stage [id$="-lid0"]')
+          .transform.baseVal.getItem(0).matrix.f < -2,
+    );
+    await p.mouse.move(200, 950);
+    await p.waitForFunction(
+      () =>
+        document
+          .querySelector('.stage [id$="-lid0"]')
+          .transform.baseVal.getItem(0).matrix.f === 0,
+    );
     for (const toggle of ["#bob", "#eyebrows"]) {
       assert.ok(await p.isChecked(toggle));
       await p.click(toggle);

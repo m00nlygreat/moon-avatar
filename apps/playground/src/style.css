@@ -233,6 +233,9 @@ input {
   gap: 10px;
   padding: 5px 5px 5px 14px;
 }
+.action-controls.presence {
+  padding: 5px;
+}
 .action-controls label {
   font-size: inherit;
 }

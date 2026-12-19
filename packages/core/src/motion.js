@@ -40,6 +40,30 @@ export function createMotion(actor, $, options, hair) {
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   const shrug = createGesture(230, 430);
   const surprise = createGesture(120, 260);
+  let offset = 0,
+    from = 0,
+    target = 0,
+    started = 0,
+    duration = 0;
+  function slide(now) {
+    const t = duration
+      ? Math.min(1, Math.max(0, (now - started) / duration))
+      : 1;
+    // 등장할 때 살짝 솟았다가 내려앉고 퇴장할 때는 아래로 가속한다.
+    const ease = target ? t * t : 1 - (1 - t) ** 2 * (1 - 1.5 * t);
+    offset = from + (target - from) * ease;
+    actor.style.translate = offset ? `0 ${offset}%` : "";
+    actor.style.visibility = t === 1 && target ? "hidden" : "";
+    if (t === 1) duration = 0;
+  }
+  function setVisible(show) {
+    if (duration && show === !target) return;
+    from = show && !duration ? 110 : offset;
+    target = show ? 0 : 110;
+    started = performance.now();
+    duration = reduced.matches || from === target ? 0 : show ? 420 : 280;
+    slide(started);
+  }
 
   let leanX = 0,
     leanY = 0,
@@ -83,7 +107,7 @@ export function createMotion(actor, $, options, hair) {
 
   function lookAt(clientX, clientY) {
     manual = true;
-    const r = actor.getBoundingClientRect();
+    const r = (offset ? actor.parentElement : actor).getBoundingClientRect();
     dx = Math.tanh((clientX - r.left - r.width * 0.41) / 240);
     dy = Math.tanh((clientY - r.top - r.height * 0.37) / 220);
     last = performance.now();
@@ -98,6 +122,8 @@ export function createMotion(actor, $, options, hair) {
   }
   function reduce() {
     if (reduced.matches) {
+      duration = 0;
+      slide(performance.now());
       shrug.reset();
       surprise.reset();
       hair.reset();
@@ -106,6 +132,7 @@ export function createMotion(actor, $, options, hair) {
   window.addEventListener("pointermove", pointer);
   reduced.addEventListener("change", reduce);
   function frame(now, pose, { accent, beat, raiseBrow, speaking }) {
+    if (duration) slide(now);
     const emphasis = accent && accent !== previousAccent;
     previousAccent = accent;
     if (!options.body.eyebrows) lastBrow = -Infinity;
@@ -147,6 +174,7 @@ export function createMotion(actor, $, options, hair) {
     // 최소 강도에서도 기존 표정과 관계없이 눈꺼풀 높이를 일정하게 맞춘다.
     const lidLift = reaction * (34 + 48 * reaction);
     const restingLidWeight = Math.max(0, 1 - 2 * reaction);
+    const openLid = lift + Math.min(0, y) * 8;
     const angle = tilt * (1 - reaction);
     for (const side of [0, 1]) {
       $("pupil" + side).setAttribute(
@@ -157,7 +185,7 @@ export function createMotion(actor, $, options, hair) {
         "transform",
         "translate(0 " +
           (restingLidWeight *
-            (shut * 86 + (1 - shut) * (lift - (side ? tilt * 3 : 0))) -
+            (shut * 86 + (1 - shut) * (openLid - (side ? tilt * 3 : 0))) -
             lidLift) +
           ")",
       );
@@ -181,6 +209,7 @@ export function createMotion(actor, $, options, hair) {
     return reaction;
   }
   return {
+    setVisible,
     lookAt,
     frame,
     shrug(holdMs) {

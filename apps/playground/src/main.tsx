@@ -52,6 +52,7 @@ function App() {
   const [crown, setCrown] = useState(2);
   const [follow, setFollow] = useState(true);
   const [breath, setBreath] = useState(true);
+  useEffect(() => engine.current?.enter(), []);
   useEffect(() => {
     const synth = window.speechSynthesis;
     if (!synth) return;
@@ -63,6 +64,7 @@ function App() {
   }, []);
   const stop = () => engine.current?.stop();
   function reset() {
+    engine.current?.enter();
     stop();
     setMood(0);
     setMouth(1);
@@ -119,6 +121,14 @@ function App() {
               {message}
             </span>
             <div className="actions">
+              <div className="action-controls presence">
+                <button id="enter" onClick={() => engine.current?.enter()}>
+                  등장
+                </button>
+                <button id="exit" onClick={() => engine.current?.exit()}>
+                  퇴장
+                </button>
+              </div>
               <div className="action-controls">
                 <label className="intensity">
                   놀람 강도

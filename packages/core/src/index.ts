@@ -196,6 +196,12 @@ export class Avatar {
   blink() {
     this.motion.blink();
   }
+  enter() {
+    if (!this.disposed) this.motion.setVisible(true);
+  }
+  exit() {
+    if (!this.disposed) this.motion.setVisible(false);
+  }
   /** 어깨를 올린 뒤 유지할 시간(초). 기본값은 0.5초. */
   shrug(holdSeconds = 0.5) {
     if (!this.disposed) this.motion.shrug(holdMilliseconds(holdSeconds));
