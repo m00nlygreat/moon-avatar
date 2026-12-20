@@ -47,9 +47,9 @@ test("독립 HTML과 SDK", { timeout: 40000 }, async () => {
         .evaluate((button) => button.click());
     await selectMood("갸웃");
     await p.clock.runFor(500);
-    assert.equal(await face.getAttribute("transform"), "rotate(9 585 710)");
+    assert.equal(await face.getAttribute("transform"), "rotate(4.5 585 710)");
     assert.equal(await after(5100), rest);
-    assert.equal(await face.getAttribute("transform"), "rotate(9 585 710)");
+    assert.equal(await face.getAttribute("transform"), "rotate(4.5 585 710)");
     await selectMood("자연스럽게");
     await p.clock.runFor(350);
     assert.equal(await face.getAttribute("transform"), "rotate(0 585 710)");

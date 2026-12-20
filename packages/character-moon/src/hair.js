@@ -115,7 +115,7 @@ export function createHair(actor) {
         : shrug || lastShrug
           ? shrugPaths
           : hairPaths;
-    const degrees = headTilt * 9;
+    const degrees = headTilt * 4.5;
     const radians = (degrees * Math.PI) / 180;
     const cos = Math.cos(radians) - 1,
       sin = Math.sin(radians);
