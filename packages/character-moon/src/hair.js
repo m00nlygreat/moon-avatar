@@ -15,6 +15,13 @@ function shoulderLift(x, y) {
 }
 
 export function createHair(actor) {
+  const face = actor.querySelector("[data-face]");
+  const jaw = face.querySelector("[data-jaw]");
+  function rotateFace(degrees) {
+    const transform = `rotate(${degrees} 585 710)`;
+    face.setAttribute("transform", transform);
+    jaw.setAttribute("transform", transform);
+  }
   const armCup = actor.querySelector("[data-arm-cup]");
   const sleeve = actor.querySelector("[data-outer-sleeve]");
   function moveArms(amount) {
@@ -25,14 +32,14 @@ export function createHair(actor) {
     sleeve.setAttribute("transform", `translate(0 ${-sleeveLift * amount})`);
   }
   // 원본의 검은 외곽선, 이마, 머리색이 경로를 공유하므로 같은 좌표에는 같은 변위를 적용한다.
-  function preparePath(path, includeShoulders) {
+  function preparePath(path, includeShoulders, includeHead = false) {
     const original = path.getAttribute("d");
     if (!/^[MLCZ0-9.\s]+$/.test(original)) return null;
     const fragments = [],
       points = [];
     const fade = (v) => Math.min(1, Math.max(0, v));
     let cursor = 0;
-    for (const match of original.matchAll(/(\d+\.\d+) (\d+\.\d+)/g)) {
+    for (const match of original.matchAll(/(\d+(?:\.\d+)?) (\d+(?:\.\d+)?)/g)) {
       const x = +match[1],
         y = +match[2];
       const crown =
@@ -40,9 +47,19 @@ export function createHair(actor) {
       const fringe =
         fade((y - 125) / 145) * fade((325 - y) / 42) * fade((850 - x) / 150);
       const shoulder = includeShoulders ? shoulderLift(x, y) : 0;
-      if (!crown && !fringe && !shoulder) continue;
+      // 목에서 옷깃까지 회전량을 줄여 몸과 컵은 제자리에 둔다.
+      const head = includeHead ? fade((765 - y) / 65) : 0;
+      if (!crown && !fringe && !shoulder && !head) continue;
       fragments.push(original.slice(cursor, match.index));
-      points.push({ x, y, crown, fringe, shoulder, arc: (x - 510) / 400 });
+      points.push({
+        x,
+        y,
+        crown,
+        fringe,
+        shoulder,
+        head,
+        arc: (x - 510) / 400,
+      });
       cursor = match.index + match[0].length;
     }
     if (!points.length) return null;
@@ -56,6 +73,10 @@ export function createHair(actor) {
   const shrugPaths = paths
     .map((path) => preparePath(path, true))
     .filter(Boolean);
+  const headPaths = paths
+    .map((path) => preparePath(path, true, true))
+    .filter(Boolean);
+  let lastTilt = 0;
   let lastShrug = 0;
   const crown = { x: 0, y: 0, vx: 0, vy: 0 };
   const fringe = { x: 0, y: 0, vx: 0, vy: 0 };
@@ -71,7 +92,7 @@ export function createHair(actor) {
     }
   }
   let lastHairShift = null;
-  function moveHair(now, dt, leanX, leanY, options, shrug = 0) {
+  function moveHair(now, dt, leanX, leanY, options, shrug = 0, headTilt = 0) {
     spring(crown, 19, dt, leanX, leanY);
     spring(fringe, 12, dt, leanX, leanY);
     const cx = 17 * (crown.x - leanX) + 1.5 * Math.sin(now / 1360);
@@ -81,13 +102,25 @@ export function createHair(actor) {
     // 정지에 가까울 때는 보이지 않는 작은 차이로 SVG를 다시 그리지 않는다.
     const shiftNow = [cx, cy, fx, fy, options.crown, options.bangs];
     if (
+      headTilt === lastTilt &&
       shrug === lastShrug &&
       lastHairShift &&
       shiftNow.every((v, i) => Math.abs(v - lastHairShift[i]) < 0.16)
     )
       return;
     lastHairShift = shiftNow;
-    const activePaths = shrug || lastShrug ? shrugPaths : hairPaths;
+    const activePaths =
+      headTilt || lastTilt
+        ? headPaths
+        : shrug || lastShrug
+          ? shrugPaths
+          : hairPaths;
+    const degrees = headTilt * 9;
+    const radians = (degrees * Math.PI) / 180;
+    const cos = Math.cos(radians) - 1,
+      sin = Math.sin(radians);
+    if (headTilt !== lastTilt) rotateFace(degrees);
+    lastTilt = headTilt;
     if (shrug !== lastShrug) moveArms(shrug);
     lastShrug = shrug;
     for (const { path, fragments, points } of activePaths) {
@@ -101,10 +134,14 @@ export function createHair(actor) {
           options.bangs * p.fringe * fy -
           p.arc * shift * 0.35 -
           p.shoulder * shrug;
+        const x = p.x + shift,
+          y = p.y + rise;
+        const rx = x - 585,
+          ry = y - 710;
         d +=
-          (p.x + shift).toFixed(2) +
+          (x + p.head * (rx * cos - ry * sin)).toFixed(2) +
           " " +
-          (p.y + rise).toFixed(2) +
+          (y + p.head * (rx * sin + ry * cos)).toFixed(2) +
           fragments[i + 1];
       }
       path.setAttribute("d", d);
@@ -114,7 +151,9 @@ export function createHair(actor) {
     moveArms(0);
     lastHairShift = null;
     lastShrug = 0;
-    for (const { path, original } of shrugPaths)
+    lastTilt = 0;
+    rotateFace(0);
+    for (const { path, original } of headPaths)
       path.setAttribute("d", original);
   }
   return { moveHair, reset };

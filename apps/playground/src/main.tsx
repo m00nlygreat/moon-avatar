@@ -20,7 +20,7 @@ const clip = {
   ] as const,
   text: "안녕하세요! 배문형입니다. 오늘은 어떤 이야기를 해 볼까요?",
 };
-const moods = ["자연스럽게", "신나게", "궁금하게", "진지하게"];
+const moods = ["자연스럽게", "신나게", "궁금하게", "진지하게", "갸웃"];
 const poseOrder = [0, 1, 2, 3, 4, 8, 5, 6, 7];
 const preview = (pose: number, set: number, id: string) => (
   <svg

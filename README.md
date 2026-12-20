@@ -155,7 +155,7 @@ export function Speaker() {
 
 ## 표정과 입 모양
 
-표정은 `natural`, `happy`, `curious`, `serious` 중 선택한다. `mouthSet`은 0부터 3까지이고 기본값은 1이다. `avatar.showPose(3)`은 재생을 멈추고 해당 입 모양을 고정한다. 0부터 8까지 지정할 수 있고 0은 기본 입 모양이다.
+표정은 `natural`, `happy`, `curious`, `serious`, `thinking` 중 선택한다. 첫 답변을 기다릴 때 `avatar.setExpression("thinking")`을 호출하면 고개를 갸웃한 채 유지한다. 첫 답변이 보이거나 대기가 끝나면 `avatar.setExpression("happy")` 등으로 전환한다. 모션 감소 설정에서는 눈썹 표정만 바뀐다. `mouthSet`은 0부터 3까지이고 기본값은 1이다. `avatar.showPose(3)`은 재생을 멈추고 해당 입 모양을 고정한다. 0부터 8까지 지정할 수 있고 0은 기본 입 모양이다.
 
 캐릭터 패키지는 신뢰하는 코드만 사용한다. 추가 캐릭터는 현재 캐릭터의 눈·눈꺼풀·눈썹·입 식별자와 SVG 좌표 규칙을 따라야 한다. [기존 랜딩 그림](packages/character-moon/src/landing-art.ts)과 [발화용 그림](packages/character-moon/src/art.svg)은 원래의 시각 차이를 보존하므로 공통 외형을 수정할 때 양쪽을 확인한다.
 

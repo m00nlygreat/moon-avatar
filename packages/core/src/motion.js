@@ -65,7 +65,8 @@ export function createMotion(actor, $, options, hair) {
     slide(started);
   }
 
-  let leanX = 0,
+  let headProgress = 0,
+    leanX = 0,
     leanY = 0,
     previousFrame = 0;
   let lastNod = -Infinity,
@@ -79,6 +80,7 @@ export function createMotion(actor, $, options, hair) {
     const dt = Math.min(50, now - previousFrame);
     previousFrame = now;
     if (reduced.matches) {
+      headProgress = 0;
       strength = 0;
       actor.style.transform = "";
       return;
@@ -87,7 +89,12 @@ export function createMotion(actor, $, options, hair) {
     leanX += (dx - leanX) * ease;
     leanY += (dy - leanY) * ease;
     const shoulders = Math.max(shrug.sample(now), reaction * 0.22);
-    hair.moveHair(now, dt, leanX, leanY, options.hair, shoulders);
+    headProgress = Math.max(
+      0,
+      Math.min(1, headProgress + dt / (options.mood === 4 ? 420 : -280)),
+    );
+    const headTilt = headProgress ** 2 * (3 - 2 * headProgress);
+    hair.moveHair(now, dt, leanX, leanY, options.hair, shoulders, headTilt);
     const breathe = options.body.breathing ? Math.sin(now / 900) * 0.006 : 0;
     // 음절마다 흔들리지 않도록 간격을 두고, 강세에서는 더 크게 반응한다.
     const onset = beat >= 0.35 && previousBeat < 0.35;
@@ -141,7 +148,10 @@ export function createMotion(actor, $, options, hair) {
       browMood = raiseBrow ? 1 : accent;
       browScale = raiseBrow ? 0.65 : 1;
     }
-    const m = options.mood || (now - lastBrow < 240 ? browMood : 0);
+    const m =
+      options.mood === 4
+        ? 2
+        : options.mood || (now - lastBrow < 240 ? browMood : 0);
     if (!options.body.followPointer && !manual) {
       dx = 0;
       dy = 0;
@@ -170,6 +180,7 @@ export function createMotion(actor, $, options, hair) {
           : 0) -
         lift) *
       0.16;
+    if (Math.abs(lift) < 0.001) lift = 0;
     const browY = lift + (-35 - lift) * reaction;
     // 최소 강도에서도 기존 표정과 관계없이 눈꺼풀 높이를 일정하게 맞춘다.
     const lidLift = reaction * (34 + 48 * reaction);

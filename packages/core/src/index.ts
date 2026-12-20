@@ -1,7 +1,13 @@
 import { createSpeech, browserProvider } from "./speech.js";
 import { createMotion } from "./motion.js";
 export { cue, schedule } from "./lip-sync.js";
-export const expressions = ["natural", "happy", "curious", "serious"] as const;
+export const expressions = [
+  "natural",
+  "happy",
+  "curious",
+  "serious",
+  "thinking",
+] as const;
 export type Expression = (typeof expressions)[number];
 export interface Character {
   svg: string;
@@ -23,6 +29,7 @@ export interface Character {
       y: number,
       settings: { crown: number; bangs: number },
       shrug: number,
+      headTilt?: number,
     ) => void;
   };
 }
